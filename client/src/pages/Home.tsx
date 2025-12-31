@@ -84,19 +84,20 @@ export default function Home() {
                 </div>
                 {flights.length > 0 ? (
                   (() => {
-                    const grouped = new Map<string, { outbound: Flight; return?: Flight }>();
+                    const grouped: Record<string, { outbound: Flight; return?: Flight }> = {};
                     flights.forEach(flight => {
                       const key = flight.offerKey || flight.id.toString();
                       if (!flight.isReturn) {
-                        grouped.set(key, { outbound: flight });
+                        grouped[key] = { outbound: flight };
                       } else {
-                        const existing = grouped.get(key) || { outbound: flights[0] };
-                        existing.return = flight;
-                        grouped.set(key, existing);
+                        if (!grouped[key]) {
+                          grouped[key] = { outbound: flights[0] };
+                        }
+                        grouped[key].return = flight;
                       }
                     });
                     
-                    return Array.from(grouped.values()).map((pair, idx) => (
+                    return Object.values(grouped).map((pair, idx) => (
                       <FlightCard 
                         key={`${pair.outbound.id}-${pair.return?.id || 'out'}`} 
                         flight={pair.outbound} 

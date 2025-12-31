@@ -1,42 +1,80 @@
-import { db } from "./db";
-import { type Flight, type InsertFlight, type SearchFlightsRequest } from "@shared/schema";
+import { type Flight, type SearchFlightsRequest } from "@shared/schema";
+import { searchFlights, extractAirportCode } from "./amadeus";
 
 export interface IStorage {
   searchFlights(params: SearchFlightsRequest): Promise<Flight[]>;
   getAirports(): Promise<string[]>;
 }
 
-export class MemStorage implements IStorage {
-  // Mock data generator for MVP since we don't have real flight API
+export class DatabaseStorage implements IStorage {
   async searchFlights(params: SearchFlightsRequest): Promise<Flight[]> {
-    // Generate some mock flights based on the search criteria
-    const airlines = ["SkyHigh Air", "Oceanic", "Global Connect", "BudgetFly"];
-    const results: Flight[] = [];
-    
-    // Create deterministic "random" results based on input to simulate a search
-    const basePrice = 100 + (params.origin.length + params.destination.length) * 10;
-    
-    for (let i = 0; i < 5; i++) {
-      const duration = 60 + Math.floor(Math.random() * 300);
-      const departure = new Date(params.date);
-      departure.setHours(6 + i * 3, Math.floor(Math.random() * 60));
+    try {
+      // Extract airport codes from city names
+      const originCode = extractAirportCode(params.origin);
+      const destCode = extractAirportCode(params.destination);
+
+      // Ensure date is in the future (Amadeus requires this)
+      let searchDate = new Date(params.date);
+      const today = new Date();
+      today.setHours(0, 0, 0, 0);
       
-      const arrival = new Date(departure.getTime() + duration * 60000);
-      
-      results.push({
-        id: i + 1,
-        airline: airlines[i % airlines.length],
-        flightNumber: `${airlines[i % airlines.length].substring(0, 2).toUpperCase()}${100 + i}`,
-        origin: params.origin,
-        destination: params.destination,
-        departureTime: departure,
-        arrivalTime: arrival,
-        price: basePrice + Math.floor(Math.random() * 200),
-        duration: duration,
+      if (searchDate <= today) {
+        // If date is in the past, use tomorrow
+        searchDate = new Date(today);
+        searchDate.setDate(searchDate.getDate() + 1);
+      }
+
+      // Format date as YYYY-MM-DD
+      const dateStr = searchDate
+        .toISOString()
+        .split('T')[0];
+
+      console.log(`Searching flights: ${originCode} -> ${destCode} on ${dateStr}`);
+
+      // Call Amadeus API
+      const response = await searchFlights({
+        originLocationCode: originCode,
+        destinationLocationCode: destCode,
+        departureDate: dateStr,
+        adults: params.travellers,
+        max: 10,
       });
+
+      if (!response.data || response.data.length === 0) {
+        console.log('No flights found for this route');
+        return [];
+      }
+
+      // Transform Amadeus response to our Flight format
+      const flights: Flight[] = response.data.map((offer: any, index: number) => {
+        const firstSegment = offer.itineraries[0].segments[0];
+        const lastSegment = offer.itineraries[0].segments[offer.itineraries[0].segments.length - 1];
+
+        const departure = new Date(firstSegment.departure.at);
+        const arrival = new Date(lastSegment.arrival.at);
+        const durationMs = arrival.getTime() - departure.getTime();
+        const duration = Math.round(durationMs / (1000 * 60)); // Convert to minutes
+
+        return {
+          id: index + 1,
+          airline: firstSegment.operating?.carrierCode || offer.validatingAirlineCodes[0],
+          flightNumber: `${firstSegment.operating?.carrierCode || firstSegment.carrierCode}${firstSegment.number}`,
+          origin: originCode,
+          destination: destCode,
+          departureTime: departure,
+          arrivalTime: arrival,
+          price: parseFloat(offer.price.total),
+          duration: duration,
+        };
+      });
+
+      console.log(`Found ${flights.length} flights`);
+      // Sort by price (cheapest first)
+      return flights.sort((a, b) => a.price - b.price);
+    } catch (error) {
+      console.error('Error searching flights:', error);
+      throw error;
     }
-    
-    return results.sort((a, b) => a.price - b.price);
   }
 
   async getAirports(): Promise<string[]> {
@@ -50,9 +88,19 @@ export class MemStorage implements IStorage {
       "Singapore (SIN)",
       "Sydney (SYD)",
       "Frankfurt (FRA)",
-      "Hong Kong (HKG)"
+      "Hong Kong (HKG)",
+      "Madrid (MAD)",
+      "Amsterdam (AMS)",
+      "Berlin (BER)",
+      "Istanbul (IST)",
+      "Bangkok (BKK)",
+      "Mumbai (BOM)",
+      "Delhi (DEL)",
+      "São Paulo (GIG)",
+      "Toronto (YYZ)",
+      "Mexico City (MEX)",
     ];
   }
 }
 
-export const storage = new MemStorage();
+export const storage = new DatabaseStorage();

@@ -37,3 +37,10 @@ author = "agent"
 task = "shell.exec"
 args = "npm run dev"
 waitForPort = 5000
+
+[userenv]
+
+[userenv.shared]
+AMADEUS_CLIENT_ID = "DMtzEa4hMxmjGievUK5uFw27GS8CqeW3"
+AMADEUS_CLIENT_SECRET = "LuAJTjifpx2AKJao"
+AMADEUS_BASE_URL = "https://test.api.amadeus.com"

@@ -7,6 +7,8 @@ export interface SearchParams {
   origin: string;
   destination: string;
   date: string;
+  returnDate?: string;
+  tripType?: string;
   travellers?: string;
 }
 
@@ -20,6 +22,8 @@ export function useFlightSearch(params: SearchParams | null) {
         origin: params.origin,
         destination: params.destination,
         date: params.date,
+        ...(params.returnDate ? { returnDate: params.returnDate } : {}),
+        ...(params.tripType ? { tripType: params.tripType } : {}),
         ...(params.travellers ? { travellers: params.travellers } : {})
       });
 

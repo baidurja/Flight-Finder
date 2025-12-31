@@ -12,6 +12,8 @@ export const flights = pgTable("flights", {
   arrivalTime: timestamp("arrival_time").notNull(),
   price: doublePrecision("price").notNull(),
   duration: integer("duration").notNull(), // in minutes
+  isReturn: boolean("is_return").default(false), // True if this is a return flight
+  offerKey: text("offer_key"), // To group outbound + return flights together
 });
 
 export const insertFlightSchema = createInsertSchema(flights).omit({ id: true });
@@ -24,6 +26,8 @@ export const searchFlightsSchema = z.object({
   origin: z.string().min(1, "Origin is required"),
   destination: z.string().min(1, "Destination is required"),
   date: z.string().or(z.date()).transform((val) => new Date(val)),
+  returnDate: z.string().or(z.date()).optional().transform((val) => val ? new Date(val) : undefined),
+  tripType: z.enum(['one-way', 'round-trip']).default('one-way'),
   travellers: z.coerce.number().min(1).default(1),
 });
 

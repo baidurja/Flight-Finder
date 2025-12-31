@@ -53,6 +53,7 @@ export interface AmadeusFlightSearchParams {
   originLocationCode: string;
   destinationLocationCode: string;
   departureDate: string;
+  returnDate?: string;
   adults: number;
   max?: number;
 }
@@ -119,6 +120,11 @@ export async function searchFlights(params: AmadeusFlightSearchParams) {
     max: (params.max || 10).toString(),
     currencyCode: 'USD',
   });
+
+  // Add return date if provided (round trip)
+  if (params.returnDate) {
+    queryParams.append('returnDate', params.returnDate);
+  }
 
   const response = await fetch(
     `${baseUrl}/v2/shopping/flight-offers?${queryParams}`,

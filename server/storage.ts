@@ -29,13 +29,26 @@ export class DatabaseStorage implements IStorage {
         .toISOString()
         .split('T')[0];
 
-      console.log(`Searching flights: ${originCode} -> ${destCode} on ${dateStr}`);
+      // Handle return date for round trip
+      let returnDateStr: string | undefined;
+      if (params.tripType === 'round-trip' && params.returnDate) {
+        let returnDate = new Date(params.returnDate);
+        if (returnDate <= searchDate) {
+          // Return date must be after departure date
+          returnDate = new Date(searchDate);
+          returnDate.setDate(returnDate.getDate() + 1);
+        }
+        returnDateStr = returnDate.toISOString().split('T')[0];
+      }
+
+      console.log(`Searching ${params.tripType} flights: ${originCode} -> ${destCode} on ${dateStr}${returnDateStr ? ` returning ${returnDateStr}` : ''}`);
 
       // Call Amadeus API
       const response = await searchFlights({
         originLocationCode: originCode,
         destinationLocationCode: destCode,
         departureDate: dateStr,
+        returnDate: returnDateStr,
         adults: params.travellers,
         max: 10,
       });
@@ -46,35 +59,69 @@ export class DatabaseStorage implements IStorage {
       }
 
       // Transform Amadeus response to our Flight format
-      const flights: Flight[] = response.data.map((offer: any, index: number) => {
-        const firstSegment = offer.itineraries[0].segments[0];
-        const lastSegment = offer.itineraries[0].segments[offer.itineraries[0].segments.length - 1];
+      const flights: Flight[] = [];
 
-        const departure = new Date(firstSegment.departure.at);
-        const arrival = new Date(lastSegment.arrival.at);
-        const durationMs = arrival.getTime() - departure.getTime();
-        const duration = Math.round(durationMs / (1000 * 60)); // Convert to minutes
+      response.data.forEach((offer: any, offerIndex: number) => {
+        // Process outbound flights (first itinerary)
+        offer.itineraries[0].segments.forEach((segment: any, segmentIndex: number) => {
+          const departure = new Date(segment.departure.at);
+          const arrival = new Date(segment.arrival.at);
+          const durationMs = arrival.getTime() - departure.getTime();
+          const duration = Math.round(durationMs / (1000 * 60));
 
-        // Get the airline code and convert to full name
-        const airlineCode = firstSegment.operating?.carrierCode || offer.validatingAirlineCodes[0];
-        const airlineName = getAirlineName(airlineCode);
+          const airlineCode = segment.operating?.carrierCode || segment.carrierCode;
+          const airlineName = getAirlineName(airlineCode);
 
-        return {
-          id: index + 1,
-          airline: airlineName,
-          flightNumber: `${airlineCode}${firstSegment.number}`,
-          origin: originCode,
-          destination: destCode,
-          departureTime: departure,
-          arrivalTime: arrival,
-          price: parseFloat(offer.price.total),
-          duration: duration,
-        };
+          flights.push({
+            id: flights.length + 1,
+            airline: airlineName,
+            flightNumber: `${airlineCode}${segment.number}`,
+            origin: originCode,
+            destination: destCode,
+            departureTime: departure,
+            arrivalTime: arrival,
+            price: parseFloat(offer.price.total),
+            duration: duration,
+            isReturn: false,
+            offerKey: `${offerIndex}-out-${segmentIndex}`,
+          });
+        });
+
+        // Process return flights (second itinerary, if it exists)
+        if (offer.itineraries[1]) {
+          offer.itineraries[1].segments.forEach((segment: any, segmentIndex: number) => {
+            const departure = new Date(segment.departure.at);
+            const arrival = new Date(segment.arrival.at);
+            const durationMs = arrival.getTime() - departure.getTime();
+            const duration = Math.round(durationMs / (1000 * 60));
+
+            const airlineCode = segment.operating?.carrierCode || segment.carrierCode;
+            const airlineName = getAirlineName(airlineCode);
+
+            flights.push({
+              id: flights.length + 1,
+              airline: airlineName,
+              flightNumber: `${airlineCode}${segment.number}`,
+              origin: destCode,
+              destination: originCode,
+              departureTime: departure,
+              arrivalTime: arrival,
+              price: 0, // Return flight price is included in outbound
+              duration: duration,
+              isReturn: true,
+              offerKey: `${offerIndex}-return-${segmentIndex}`,
+            });
+          });
+        }
       });
 
       console.log(`Found ${flights.length} flights`);
-      // Sort by price (cheapest first)
-      return flights.sort((a, b) => a.price - b.price);
+      // Sort by price (cheapest first), but keep return flights grouped with outbound
+      return flights.sort((a, b) => {
+        // If prices are the same, keep order (so return flights stay grouped)
+        if (a.price === b.price) return 0;
+        return a.price - b.price;
+      });
     } catch (error) {
       console.error('Error searching flights:', error);
       throw error;

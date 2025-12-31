@@ -23,6 +23,8 @@ export const api = {
         origin: z.string(),
         destination: z.string(),
         date: z.string(),
+        returnDate: z.string().optional(),
+        tripType: z.enum(['one-way', 'round-trip']).optional(),
         travellers: z.string().optional()
       }),
       responses: {
@@ -30,7 +32,6 @@ export const api = {
         400: errorSchemas.validation,
       },
     },
-    // For MVP, we can just return a list of popular airports
     airports: {
       method: 'GET' as const,
       path: '/api/airports',

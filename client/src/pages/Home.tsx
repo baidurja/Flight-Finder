@@ -83,9 +83,28 @@ export default function Home() {
                   </span>
                 </div>
                 {flights.length > 0 ? (
-                  flights.map((flight, idx) => (
-                    <FlightCard key={flight.id} flight={flight} index={idx} />
-                  ))
+                  (() => {
+                    const grouped = new Map<string, { outbound: Flight; return?: Flight }>();
+                    flights.forEach(flight => {
+                      const key = flight.offerKey || flight.id.toString();
+                      if (!flight.isReturn) {
+                        grouped.set(key, { outbound: flight });
+                      } else {
+                        const existing = grouped.get(key) || { outbound: flights[0] };
+                        existing.return = flight;
+                        grouped.set(key, existing);
+                      }
+                    });
+                    
+                    return Array.from(grouped.values()).map((pair, idx) => (
+                      <FlightCard 
+                        key={`${pair.outbound.id}-${pair.return?.id || 'out'}`} 
+                        flight={pair.outbound} 
+                        returnFlight={pair.return}
+                        index={idx} 
+                      />
+                    ));
+                  })()
                 ) : (
                    <div className="text-center py-12 bg-white rounded-2xl border border-border">
                      <p className="text-muted-foreground">No flights match your criteria.</p>

@@ -1,5 +1,5 @@
 import { type Flight, type SearchFlightsRequest } from "@shared/schema";
-import { searchFlights, extractAirportCode } from "./amadeus";
+import { searchFlights, extractAirportCode, getAirlineName } from "./amadeus";
 
 export interface IStorage {
   searchFlights(params: SearchFlightsRequest): Promise<Flight[]>;
@@ -55,10 +55,14 @@ export class DatabaseStorage implements IStorage {
         const durationMs = arrival.getTime() - departure.getTime();
         const duration = Math.round(durationMs / (1000 * 60)); // Convert to minutes
 
+        // Get the airline code and convert to full name
+        const airlineCode = firstSegment.operating?.carrierCode || offer.validatingAirlineCodes[0];
+        const airlineName = getAirlineName(airlineCode);
+
         return {
           id: index + 1,
-          airline: firstSegment.operating?.carrierCode || offer.validatingAirlineCodes[0],
-          flightNumber: `${firstSegment.operating?.carrierCode || firstSegment.carrierCode}${firstSegment.number}`,
+          airline: airlineName,
+          flightNumber: `${airlineCode}${firstSegment.number}`,
           origin: originCode,
           destination: destCode,
           departureTime: departure,

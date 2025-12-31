@@ -57,6 +57,56 @@ export interface AmadeusFlightSearchParams {
   max?: number;
 }
 
+// Airline code to full name mapping
+const AIRLINE_NAMES: Record<string, string> = {
+  'AA': 'American Airlines',
+  'AC': 'Air Canada',
+  'AF': 'Air France',
+  'AZ': 'Alitalia',
+  'BA': 'British Airways',
+  'B6': 'JetBlue Airways',
+  'CA': 'Air China',
+  'CI': 'China Airlines',
+  'CX': 'Cathay Pacific',
+  'DL': 'Delta Air Lines',
+  'EK': 'Emirates',
+  'ET': 'Ethiopian Airlines',
+  'FI': 'Icelandair',
+  'FX': 'Federal Express',
+  'GA': 'Garuda Indonesia',
+  'GF': 'Gulf Air',
+  'HA': 'Hawaiian Airlines',
+  'IB': 'Iberia',
+  'JJ': 'LATAM Airlines',
+  'JL': 'Japan Airlines',
+  'KE': 'Korean Air',
+  'KL': 'KLM Royal Dutch Airlines',
+  'LH': 'Lufthansa',
+  'LX': 'SWISS International Air Lines',
+  'MH': 'Malaysia Airlines',
+  'MU': 'China Eastern Airlines',
+  'NZ': 'Air New Zealand',
+  'PR': 'Philippine Airlines',
+  'QF': 'Qantas Airways',
+  'QR': 'Qatar Airways',
+  'SG': 'SpiceJet',
+  'SQ': 'Singapore Airlines',
+  'SU': 'Aeroflot',
+  'SW': 'Southwest Airlines',
+  'TP': 'TAP Air Portugal',
+  'TW': 'Taiwan Taoyuan Airlines',
+  'TZ': 'Air Transat',
+  'UA': 'United Airlines',
+  'UL': 'SriLankan Airlines',
+  'US': 'US Airways',
+  'VN': 'Vietnam Airlines',
+  'ZH': 'China Southern Airlines',
+};
+
+export function getAirlineName(code: string): string {
+  return AIRLINE_NAMES[code] || code;
+}
+
 export async function searchFlights(params: AmadeusFlightSearchParams) {
   const token = await getAccessToken();
   const baseUrl = process.env.AMADEUS_BASE_URL || 'https://test.api.amadeus.com';
